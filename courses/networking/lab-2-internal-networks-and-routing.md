@@ -111,7 +111,7 @@ Two hops: first VM 2 (the router), then VM 3 (`reached`). The `???` is tracepath
 
 ## Side notes
 - **Installing `open-vm-tools-desktop`** needs internet, so the adapter has to go back to NAT temporarily. `apt` hung on `security.ubuntu.com` ("Waiting for headers") while the mirror at `se.archive.ubuntu.com` worked fine. A common cause is the server answering over IPv6, which the VM can't reach through VMware's NAT. `sudo apt -o Acquire::ForceIPv4=true update` forces IPv4.
-- **Copy and paste into the VM** still doesn't work for me. Things to check: VM Settings → Options → Guest Isolation, a reboot after installing the tools, and `Ctrl+Shift+V` (not `Ctrl+V`) in the terminal.
+- **Copy and paste into the VM** still doesn't work for me. Things to check: VM Settings → Options → Guest Isolation, a reboot after installing the tools.
 
 ## What I learned
 - **An IP address and a physical connection are two different things.** Two VMs can have addresses in the same subnet and still not reach each other if they're on different virtual networks (NAT vs LAN segment). Layer 3 needs layer 2 underneath.
