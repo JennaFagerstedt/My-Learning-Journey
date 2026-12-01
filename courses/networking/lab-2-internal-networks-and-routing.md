@@ -67,7 +67,7 @@ sudo ip route add 192.168.1.0/24 via 192.168.2.20
 The route is needed in both directions: otherwise the ping arrives but the reply can't find its way back.
 
 ### Making it permanent with `nmcli`
-Addresses added with `ip` kept disappearing. NetworkManager tried DHCP on the LAN segment, failed, and cleaned up the interface. On VM 3, neither of the existing connection profiles was active.
+Addresses added with `ip a add` kept disappearing. NetworkManager tried DHCP on the LAN segment, failed, and cleaned up the interface. On VM 3, neither of the existing connection profiles was active.
 
 The fix was a new static profile locked to each interface, with a higher autoconnect priority so it wins over the old profiles:
 
