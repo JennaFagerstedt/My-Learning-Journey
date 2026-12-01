@@ -47,7 +47,11 @@ sudo ip address add 192.168.1.10/24 dev ens33
 
 Pinging `192.168.2.20` from VM 1 gave **Network is unreachable**, even though it's an address on VM 2. VM 1's routing table only knew `192.168.1.0/24` and had no default route, so it had nowhere to send the packet. Two things were missing:
 
-**1. VM 2 has to forward packets.** Linux doesn't route between its interfaces by default:
+**1. VM 2 has to forward packets.** Linux doesn't route between its interfaces by default. This turns it on until the next reboot:
+```
+sudo sysctl -w net.ipv4.ip_forward=1
+```
+And this makes it permanent:
 ```
 echo "net.ipv4.ip_forward=1" | sudo tee /etc/sysctl.d/99-forward.conf
 sudo sysctl --system
@@ -63,7 +67,7 @@ sudo ip route add 192.168.1.0/24 via 192.168.2.20
 The route is needed in both directions: otherwise the ping arrives but the reply can't find its way back.
 
 ### Making it permanent with `nmcli`
-Addresses added with `ip` kept disappearing. NetworkManager tried DHCP on the LAN segment, failed, and cleaned up the interface. `nmcli con show` on VM 3 showed two profiles (`netplan-ens33` and `Wired connection 1`), both with `--` under DEVICE, meaning neither was active.
+Addresses added with `ip` kept disappearing. NetworkManager tried DHCP on the LAN segment, failed, and cleaned up the interface. On VM 3, neither of the existing connection profiles was active.
 
 The fix was a new static profile locked to each interface, with a higher autoconnect priority so it wins over the old profiles:
 
@@ -89,28 +93,18 @@ sudo nmcli con up int2
 ```
 
 ### Which adapter is which?
-With two adapters on VM 2, I matched the **MAC addresses**: `ip -br link` in Linux against VM Settings → Network Adapter → Advanced… in VMware. Another way is to untick **Connected** on one adapter and see which interface goes `DOWN`.
+With two adapters on VM 2, I matched the **MAC addresses** shown in Linux against the ones in VMware (VM Settings → Network Adapter → Advanced…). Another way is to untick **Connected** on one adapter and see which interface goes `DOWN`.
 
 ### More things that tripped me up
-- **I checked the wrong VM.** `jenna-VMUb2` sounds like VM 2, but it was VM 3 (`192.168.2.30`). VM 3 showing `ip_forward = 0` was correct, since only the router needs forwarding. Lesson: name VMs after their role (`sudo hostnamectl set-hostname vm3`).
-- **`sysctl: command not found` on Debian.** Admin tools live in `/usr/sbin`, which is only in root's `PATH` on Debian. `sudo sysctl net.ipv4.ip_forward` works, and so does `cat /proc/sys/net/ipv4/ip_forward`.
+- **I checked the wrong VM.** `jenna-VMUb2` sounds like VM 2, but it was VM 3 (`192.168.2.30`). VM 3 showing `ip_forward = 0` was correct, since only the router needs forwarding. Lesson: name VMs after their role.
+- **`sysctl: command not found` on Debian.** Admin tools live in `/usr/sbin`, which is only in root's `PATH` on Debian. Running it with `sudo` works.
 - **"Network is unreachable" is a local error.** It's raised on the machine sending the ping, before anything leaves it. A problem on the other end gives a timeout or "Destination Host Unreachable" instead. Knowing that told me to look at the *sender's* addresses and routes.
 
 ## Result
-VM 1 can reach VM 3 through VM 2. `tracepath` from VM 1:
-
-```
- 1?: [LOCALHOST]                      pmtu 1500
- 1:  ???                                       1.311ms
- 1:  ???                                       0.761ms
- 2:  ???                                       1.325ms reached
-     Resume: pmtu 1500 hops 2 back 2
-```
-
-Two hops: first VM 2 (the router), then VM 3 (`reached`). The `???` is tracepath failing to look up names, since there is no DNS on the LAN segments. `tracepath -n` shows the plain addresses.
+VM 1 can reach VM 3 through VM 2. `tracepath` from VM 1 reached VM 3 in **two hops**: first VM 2 (the router), then VM 3. The hops showed up as `???` because tracepath tries to look up names, and there is no DNS on the LAN segments.
 
 ## Side notes
-- **Installing `open-vm-tools-desktop`** needs internet, so the adapter has to go back to NAT temporarily. `apt` hung on `security.ubuntu.com` ("Waiting for headers") while the mirror at `se.archive.ubuntu.com` worked fine. A common cause is the server answering over IPv6, which the VM can't reach through VMware's NAT. `sudo apt -o Acquire::ForceIPv4=true update` forces IPv4.
+- **Installing `open-vm-tools-desktop`** needs internet, so the adapter has to go back to NAT temporarily. `apt` hung on `security.ubuntu.com` ("Waiting for headers") while the mirror at `se.archive.ubuntu.com` worked fine. A common cause is the server answering over IPv6, which the VM can't reach through VMware's NAT, and the fix is to force apt to use IPv4.
 - **Copy and paste into the VM** still doesn't work for me. Things to check: VM Settings → Options → Guest Isolation, a reboot after installing the tools.
 
 ## What I learned
